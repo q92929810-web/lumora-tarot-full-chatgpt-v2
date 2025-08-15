@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>루모라 타로 · 통합 최종본 (ChatGPT v2)</title>
+<style>
+  :root{
+    --bg:#0b0f1a; --panel:#10182a; --muted:#141d35; --text:#e8ecff; --sub:#a9b8dc;
+    --accent:#ffd14a; --ring:#7dd3fc; --ok:#22c55e; --bad:#ef4444; --warn:#f59e0b;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 system-ui,-apple-system,Segoe UI,Roboto,Apple SD Gothic Neo,Malgun Gothic,sans-serif}
+  .app{display:flex;flex-direction:column;min-height:100vh}
+  .top{position:sticky;top:0;background:rgba(10,16,30,.9);backdrop-filter:blur(8px);border-bottom:1px solid #1f2a44;z-index:30;padding:10px 12px;display:flex;align-items:center;gap:8px}
+  .badge{background:#0e1630;border:1px solid #2a395f;color:#9fc0ff;padding:4px 10px;border-radius:999px;font-size:12px}
+  .grow{flex:1}
+  .btn{appearance:none;border:1px solid #31436e;background:linear-gradient(180deg,#233253,#1a2744);color:#e6ebff;border-radius:12px;padding:10px 14px;cursor:pointer}
+  .btn:active{transform:scale(.98)}
+  .ok{background:#0f3a2f;border-color:#1b5e4d}.bad{background:#3a1821;border-color:#6a2431}.warn{background:#3a2a0f;border-color:#6a4b1f}
+  .muted{background:var(--muted);border:1px solid #25345d;border-radius:14px;padding:10px;color:#c9d3ef}
+  .field{display:flex;flex-direction:column;gap:6px}
+  input,select,textarea{background:#0b1427;border:1px solid #2a395f;color:#e8ecff;border-radius:12px;padding:11px;font-size:15px}
+  input[type=file]{padding:8px}
+  h1{font-size:18px;margin:8px 0 12px}
+  .page{display:none;padding:14px 14px 90px}
+  .page.active{display:block}
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .cards.selected{grid-template-columns:repeat(3,1fr)}
+  .cardwrap{perspective:900px}
+  .tarot{position:relative;width:100%;padding-top:160%;transform-style:preserve-3d;transition:transform .6s;cursor:pointer;touch-action:manipulation}
+  .tarot.flipped{transform:rotateY(180deg)}
+  .tarot .face,.tarot .back{position:absolute;inset:0;border-radius:12px;backface-visibility:hidden;overflow:hidden;border:1px solid #243255}
+  .tarot .back{background:#0b1222 center/cover no-repeat}
+  .tarot .face{transform:rotateY(180deg);background:#0a1020}
+  .tarot .face img{width:100%;height:100%;object-fit:cover}
+  .cap{margin-top:4px;font-size:12px;color:#a9b8dc;text-align:center}
+  .row{display:flex;gap:8px;align-items:center}
+  .row.wrap{flex-wrap:wrap}
+  .list{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  .item{background:#0b1326;border:1px solid #223055;border-radius:14px;padding:10px}
+  .item img{width:100%;height:140px;object-fit:cover;border-radius:10px;margin-top:6px}
+  .footer{position:fixed;left:0;right:0;bottom:0;background:#0a1222;border-top:1px solid #1f2a44;display:flex;z-index:25}
+  .tab{flex:1;padding:10px 6px;text-align:center;color:#9fb6e6;font-size:12px}
+  .tab.active{color:#ffd14a;border-top:2px solid #ffd14a}
+  .pill{display:inline-block;border:1px solid #2a395f;background:#0f162b;border-radius:999px;padding:2px 8px;font-size:12px;color:#9fc0ff}
+  .gate{margin:10px 0;padding:14px;border:1px dashed #31436e;border-radius:12px;color:#cbd5f7;background:rgba(8,12,22,.6);text-align:center}
+  .hint{font-size:12px;color:#93a7d6}
+  .sp8{height:8px}.sp12{height:12px}
+  #intro{position:fixed;inset:0;background:rgba(6,10,20,.92);display:flex;align-items:center;justify-content:center;z-index:99}
+  #intro .box{width:min(620px,94vw);background:#0e162b;border:1px solid #233251;border-radius:20px;padding:18px;box-shadow:0 30px 80px rgba(0,0,0,.45)}
+  #storageWarn{position:fixed;bottom:66px;right:8px;background:#3a1821;border:1px solid #6a2431;color:#ffd9df;padding:8px 10px;border-radius:10px;display:none;z-index:140}
+
+  /* Always-visible top nav */
+  .tabsTop{position:sticky;top:48px;z-index:29;background:#0a1222;border-bottom:1px solid #1f2a44;padding:8px}
+  .tabsTop .trow{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}
+  .tbtn{border:1px solid #31436e;background:#0f162b;color:#cfe1ff;border-radius:10px;padding:8px 6px;font-size:12px;text-align:center;cursor:pointer}
+  .tbtn.active{color:#ffd14a;border-color:#5e4b1a;background:#1c1a0f}
+  @media (max-width:520px){ .tabsTop .trow{grid-template-columns:repeat(4,1fr)} }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <span class="badge">루모라 타로 · 통합(모바일)</span>
+    <span class="pill" id="roleBadge">viewer</span>
+    <div class="grow"></div>
+    <button class="btn" id="btnLogin" style="padding:8px 10px">관리</button>
+  </div>
+
+  <!-- TOP NAV -->
+  <div class="tabsTop">
+    <div class="trow">
+      <div class="tbtn" data-go="pgReserve">예약</div>
+      <div class="tbtn" data-go="pgToday">오늘</div>
+      <div class="tbtn" data-go="pgVIP">VIP</div>
+      <div class="tbtn" data-go="pgEvents">이벤트</div>
+      <div class="tbtn" data-go="pgMasters">마스터</div>
+      <div class="tbtn" data-go="pgEdu">교육</div>
+      <div class="tbtn" data-go="pgCert">자격증</div>
+      <div class="tbtn" data-go="pgSettings">설정</div>
+    </div>
+  </div>
+
+  <!-- 예약 -->
+  <div id="pgReserve" class="page active">
+    <h1>예약하기</h1>
+    <div class="row wrap">
+      <div class="field" style="flex:1;min-width:140px"><label>날짜</label><input type="date" id="resDate"></div>
+      <div class="field" style="flex:1;min-width:120px"><label>시간</label><input type="time" id="resTime"></div>
+    </div>
+    <div class="row wrap">
+      <div class="field" style="flex:1;min-width:120px"><label>방식</label><select id="resMode"><option value="visit">방문</option><option value="phone">전화</option><option value="chat">채팅</option></select></div>
+      <div class="field" style="flex:1;min-width:140px"><label>마스터</label><select id="resMaster"></select></div>
+    </div>
+    <div class="row">
+      <button class="btn ok" id="resSubmit" style="flex:1">예약</button>
+      <button class="btn bad" id="resClear">전체 삭제</button>
+    </div>
+    <div class="list" id="resList" style="margin-top:10px"></div>
+  </div>
+
+  <!-- 오늘 -->
+  <div id="pgToday" class="page">
+    <h1>오늘의 타로</h1>
+    <div class="hint">회원 3회 / 비회원 1회, 직접 탭하여 1장 선택</div>
+    <div class="row" style="margin-top:8px">
+      <input id="todayQ" placeholder="오늘의 질문(선택)" style="flex:2">
+      <button class="btn" id="todayShuffle" style="flex:1">섞기</button>
+      <button class="btn" id="todayReset">초기화</button>
+      <select id="soundType" style="flex:1"><option value="cardfan" selected>card</option><option value="click">click</option><option value="starlight">star</option></select>
+      <input id="soundVol" type="range" min="0" max="100" value="60" title="볼륨" style="flex:1">
+    </div>
+    <div id="todayFan" class="cards" style="margin-top:10px"></div>
+    <div id="todayText" class="muted" style="margin-top:10px"></div>
+  </div>
+
+  <!-- VIP -->
+  <div id="pgVIP" class="page">
+    <h1>VIP 리딩</h1>
+    <div class="hint">회원 전용 · 월 3회 · 직접 3장 · 자연 문장(6문장 이상)</div>
+    <div class="field" style="margin-top:8px"><input id="vipQ" placeholder="질문을 입력하세요"></div>
+    <div class="row">
+      <button class="btn" id="vipShuffle" style="flex:1">섞기</button>
+      <button class="btn" id="vipReset">초기화</button>
+    </div>
+    <div id="vipGate" class="gate" style="display:none">VIP 전용입니다. 회원가입 후 관리자가 VIP 지정하면 이용할 수 있어요.</div>
+    <div id="vipFan" class="cards"></div>
+    <div id="vipText" class="muted" style="margin-top:10px"></div>
+
+    <div class="muted" style="margin-top:12px">
+      <div style="font-weight:700;margin-bottom:6px">회원</div>
+      <div class="row wrap">
+        <input id="memberIdInput" placeholder="멤버ID" style="flex:1">
+        <button class="btn" id="memberLoginBtn">로그인</button>
+        <button class="btn bad" id="memberLogoutBtn" style="display:none">로그아웃</button>
+      </div>
+      <div class="row wrap" style="margin-top:8px">
+        <input id="applyName" placeholder="이름" style="flex:1">
+        <input id="applyEmail" placeholder="이메일" style="flex:1">
+        <button class="btn ok" id="applyBtn">회원 가입</button>
+      </div>
+      <div class="hint">가입은 자유. VIP 지정은 관리자만 가능</div>
+    </div>
+  </div>
+
+  <!-- 이벤트 -->
+  <div id="pgEvents" class="page">
+    <h1>이벤트</h1>
+    <div id="eventAdmin" class="muted adminOnly">
+      <div class="row wrap">
+        <input id="eventTitle" placeholder="제목" style="flex:1">
+        <input id="eventImage" type="file" accept="image/*" style="flex:1">
+      </div>
+      <textarea id="eventBody" rows="3" placeholder="내용" style="margin-top:8px"></textarea>
+      <div class="row" style="margin-top:8px">
+        <button class="btn ok" id="addEventBtn" style="flex:1">추가</button>
+        <button class="btn bad" id="clearEventsBtn">전체 삭제</button>
+      </div>
+    </div>
+    <div id="eventsList" class="list" style="margin-top:10px"></div>
+  </div>
+
+  <!-- 마스터 -->
+  <div id="pgMasters" class="page">
+    <h1>마스터</h1>
+    <div id="masterAdmin" class="muted adminOnly">
+      <div class="row wrap">
+        <input type="file" id="masterPhoto" accept="image/*" style="flex:1">
+        <input id="masterName" placeholder="이름" style="flex:1">
+      </div>
+      <div class="row wrap" style="margin-top:8px">
+        <input id="masterSNS" placeholder="SNS" style="flex:1">
+        <input id="masterKakao" placeholder="카톡(개인)" style="flex:1">
+      </div>
+      <div class="row wrap" style="margin-top:8px">
+        <input id="masterOpenKakao" placeholder="오픈카톡 링크(https://open.kakao.com/o/...)" style="flex:1">
+        <input id="masterBlog" placeholder="블로그" style="flex:1">
+      </div>
+      <div class="row wrap" style="margin-top:8px">
+        <input id="masterEmail" placeholder="이메일" style="flex:1">
+        <input id="masterPhone" placeholder="전화" style="flex:1">
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn ok" id="addMasterBtn" style="flex:1">추가</button>
+        <button class="btn bad" id="clearMastersBtn">전체 삭제</button>
+      </div>
+    </div>
+    <div id="mastersList" class="list" style="margin-top:10px"></div>
+  </div>
+
+  <!-- 교육 -->
+  <div id="pgEdu" class="page">
+    <h1>타로 교육과정</h1>
+    <div class="muted">가격은 <b>상담</b>으로만 안내합니다. 원하는 과정을 선택해 <b>상담 신청</b>을 눌러주세요.</div>
+    <div id="eduList" class="list" style="margin-top:10px"></div>
+
+    <div id="eduAdmin" class="muted adminOnly" style="margin-top:12px">
+      <div style="font-weight:700;margin-bottom:6px">과정 추가/수정</div>
+      <div class="row wrap">
+        <input id="eduTitle" placeholder="과정명(예: 입문/심화/마스터)" style="flex:1">
+        <input id="eduWeeks" placeholder="기간(예: 4주)" style="flex:1">
+      </div>
+      <textarea id="eduDesc" rows="3" placeholder="설명/커리큘럼 요약" style="margin-top:8px"></textarea>
+      <div class="row" style="margin-top:8px">
+        <button class="btn ok" id="addEduBtn" style="flex:1">과정 추가</button>
+        <button class="btn bad" id="clearEduBtn">전체 삭제</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 자격증 -->
+  <div id="pgCert" class="page">
+    <h1>자격증 발급</h1>
+    <div class="muted">
+      <div class="row wrap">
+        <input id="courseName" placeholder="이름" style="flex:1">
+        <input id="courseEmail" placeholder="이메일" style="flex:1">
+      </div>
+      <div class="row wrap" style="margin-top:8px">
+        <select id="courseLevel" style="flex:1">
+          <option value="Beginner">초급</option>
+          <option value="Advanced">중급</option>
+          <option value="Master">마스터</option>
+        </select>
+        <input id="courseHours" placeholder="이수 시간(예: 20)" style="flex:1">
+        <input type="date" id="courseDate" style="flex:1">
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn ok" id="applyCertBtn" style="flex:1">발급 요청</button>
+        <button class="btn" id="applyCertConsultBtn">오픈카톡으로 상담</button>
+      </div>
+    </div>
+
+    <div class="muted" style="margin-top:10px">
+      <div style="font-weight:700;margin-bottom:6px">검증</div>
+      <div class="row wrap">
+        <input id="verifyInput" placeholder="인증 링크 또는 페이로드 붙여넣기" style="flex:1">
+        <button class="btn" id="verifyBtn">검증</button>
+      </div>
+      <div id="verifyView" class="item" style="margin-top:8px"></div>
+    </div>
+
+    <div id="certAdmin" class="muted adminOnly" style="margin-top:10px">
+      <div class="row wrap">
+        <input id="issuerName" placeholder="발급자 이름(관리자 표시용)" style="flex:1">
+        <button class="btn warn" id="genSecretBtn">서명 키 생성</button>
+      </div>
+      <div class="row wrap" style="margin-top:8px">
+        <button class="btn" id="refreshAppsBtn">신청 새로고침</button>
+        <button class="btn bad" id="clearAppsBtn">신청 모두 삭제</button>
+      </div>
+      <div id="appsList" class="list" style="margin-top:10px"></div>
+      <div id="issuedList" class="list" style="margin-top:10px"></div>
+    </div>
+  </div>
+
+  <!-- 설정 -->
+  <div id="pgSettings" class="page">
+    <h1>설정 · 관리자</h1>
+    <div class="muted">
+      <div class="row wrap">
+        <input id="tokenInput" placeholder="admin123 / manager123" style="flex:1">
+        <button class="btn" id="loginBtn">권한 적용</button>
+        <button class="btn bad" id="logoutBtn" style="display:none">권한 해제</button>
+      </div>
+      <div class="field" style="margin-top:8px"><label>배경 이미지</label><input type="file" id="bgFile" accept="image/*"></div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn ok" id="saveSiteBtn">배경 저장</button>
+        <button class="btn bad" id="clearSiteBtn">배경 초기화</button>
+      </div>
+      <div class="field" style="margin-top:8px"><label>사무실 주소</label><input id="officeAddr" placeholder="예: 서울시 ○○구 ○○로 123"></div>
+      <div class="field"><label>대표 이메일</label><input id="officeEmail" placeholder="예: contact@example.com"></div>
+      <div class="field"><label>대표 전화</label><input id="officePhone" placeholder="예: 010-0000-0000"></div>
+      <div class="field"><label>교육/자격증 상담 오픈카톡 링크</label><input id="siteKakaoConsult" placeholder="https://open.kakao.com/o/..." /></div>
+      <button class="btn ok" id="saveInfoBtn" style="margin-top:8px">연락처 저장</button>
+      <div class="row" style="margin-top:10px">
+        <button class="btn" id="saveAllBtn" style="flex:1">전체 저장</button>
+        <button class="btn" id="backupBtn">백업</button>
+        <input type="file" id="restoreFile" style="display:none" />
+        <button class="btn" id="restoreBtn">복원</button>
+      </div>
+    </div>
+
+    <div class="muted" style="margin-top:10px">
+      <div style="font-weight:700;margin-bottom:6px">자산관리(카드 이미지)</div>
+      <div class="hint">파일명 규칙: major00~21, wands01~14, cups/swords/pentacles 동일 · 구 규칙(major_0, wands_ace 등)도 인식</div>
+      <input id="assetFiles" type="file" accept="image/*" multiple style="margin-top:8px">
+      <div class="row" style="margin-top:8px">
+        <button class="btn ok" id="saveAssetsBtn" style="flex:1">자산 저장</button>
+        <button class="btn bad" id="clearAssetsBtn">자산 전체 삭제</button>
+      </div>
+      <label style="margin-top:8px;display:block">카드 뒷면</label><input type="file" id="backFile" accept="image/*">
+      <div id="assetsGallery" class="list" style="margin-top:10px"></div>
+    </div>
+
+    <div class="muted" style="margin-top:10px">
+      <div style="font-weight:700;margin-bottom:6px">진단 / 디버그</div>
+      <div class="row wrap">
+        <button class="btn" id="testSmall">소형 저장 테스트</button>
+        <button class="btn" id="testBulk">대량 저장 테스트</button>
+        <button class="btn" id="testLoad">로드/카운트 테스트</button>
+        <button class="btn" id="testRules">규칙 테스트</button>
+      </div>
+      <div id="testLog" class="hint" style="margin-top:8px;white-space:pre-wrap"></div>
+    </div>
+  </div>
+
+  <div id="storageWarn">저장소 용량이 부족할 수 있습니다. 큰 이미지는 용량을 줄여 올려주세요.</div>
+
+  <!-- bottom tabs (보조) -->
+  <div class="footer">
+    <div class="tab active" data-go="pgReserve">예약</div>
+    <div class="tab" data-go="pgToday">오늘</div>
+    <div class="tab" data-go="pgVIP">VIP</div>
+    <div class="tab" data-go="pgEvents">이벤트</div>
+    <div class="tab" data-go="pgMasters">마스터</div>
+    <div class="tab" data-go="pgEdu">교육</div>
+    <div class="tab" data-go="pgCert">자격증</div>
+    <div class="tab" data-go="pgSettings">설정</div>
+  </div>
+</div>
+
+<div id="intro">
+  <div class="box">
+    <h1 style="margin-top:0">터치해서 시작</h1>
+    <div class="muted">모바일 정책 때문에 오디오/진동은 시작 후 활성화됩니다.</div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn" id="startBtn" style="flex:1">시작</button>
+      <button class="btn" id="startSilentBtn">무음 시작</button>
+      <button class="btn" id="saveAutostartBtn">자동 통과 저장</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ---------- util ---------- */
+function $(s){return document.querySelector(s)}; function $$(s){return Array.prototype.slice.call(document.querySelectorAll(s));}
+function todayStr(){ var d=new Date(); var m=('0'+(d.getMonth()+1)).slice(-2); var day=('0'+d.getDate()).slice(-2); return d.getFullYear()+'-'+m+'-'+day; }
+function monthStr(){ var d=new Date(); var m=('0'+(d.getMonth()+1)).slice(-2); return d.getFullYear()+'-'+m; }
+function switchPage(id){ $$('.page').forEach(p=>p.classList.remove('active')); $('#'+id).classList.add('active'); $$('.tab').forEach(t=>t.classList.toggle('active', t.getAttribute('data-go')===id)); $$('.tbtn').forEach(t=>t.classList.toggle('active', t.getAttribute('data-go')===id)); }
+function b64(obj){return btoa(unescape(encodeURIComponent(JSON.stringify(obj))));}
+function fromB64(s){try{return JSON.parse(decodeURIComponent(escape(atob(s))))}catch(e){return null;}}
+
+var StorageOK=true; try{ localStorage.setItem('_probe','1'); localStorage.removeItem('_probe'); }catch(e){ StorageOK=false; }
+function warnStorage(msg){ var el=$('#storageWarn'); el.style.display='block'; if(msg) el.textContent=msg; }
+var L={ get:(k,d)=>{ try{ var r=localStorage.getItem(k); return r?JSON.parse(r):d; }catch(e){return d} },
+        set:(k,v)=>{ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){ warnStorage('로컬 저장소 용량 부족. 큰 데이터는 자동 분리 저장됩니다.'); throw e; } },
+        del:(k)=>{ try{ localStorage.removeItem(k); }catch(e){} } };
+
+/* ---------- IndexedDB for heavy assets ---------- */
+var A=(function(){
+  var DB_NAME='rumoraAssetsDB', STORE='assets';
+  var dbp=null;
+  function open(){ return new Promise(function(res,rej){ var req=indexedDB.open(DB_NAME,1); req.onupgradeneeded=function(e){ var db=e.target.result; if(!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE); }; req.onsuccess=function(e){ res(e.target.result); }; req.onerror=function(e){ rej(e.target.error||e); }; }); }
+  async function db(){ if(!dbp) dbp=open(); return dbp; }
+  async function getAll(){ var d=await db(); return new Promise(function(res,rej){ var out={}; var tx=d.transaction(STORE,'readonly'); var st=tx.objectStore(STORE); var req=st.getAllKeys(); req.onsuccess=function(){ var keys=req.result||[]; if(!keys.length){ res(out); return; } var remain=keys.length; keys.forEach(function(k){ var rq=st.get(k); rq.onsuccess=function(){ out[k]=rq.result; if(--remain===0) res(out); }; rq.onerror=function(){ if(--remain===0) res(out); }; }); }; req.onerror=function(){ rej(req.error); }; }); }
+  async function setBulk(obj){ var d=await db(); return new Promise(function(res,rej){ var tx=d.transaction(STORE,'readwrite'); var st=tx.objectStore(STORE); try{ Object.keys(obj).forEach(function(k){ st.put(obj[k], k); }); }catch(e){ rej(e); } tx.oncomplete=function(){ res(); }; tx.onerror=function(e){ rej(tx.error||e); }; }); }
+  async function clear(){ var d=await db(); return new Promise(function(res,rej){ var tx=d.transaction(STORE,'readwrite'); var rq=tx.objectStore(STORE).clear(); rq.onsuccess=function(){ res(); }; rq.onerror=function(e){ rej(e); }; }); }
+  return {getAll,setBulk,clear};
+})();
+var assetsCache={}; var assetBuffer={}, assetMeta=L.get('assetMeta',{})||{};
+
+/* ---------- audio ---------- */
+var AC=(window.AudioContext||window.webkitAudioContext); var ctx=null,gain=null,muted=false;
+function ensureAudio(){ if(!ctx && AC){ ctx=new AC(); gain=ctx.createGain(); var v=$('#soundVol'); gain.gain.value=(v? (v.value||60):60)/100; gain.connect(ctx.destination); } }
+function play(type){ if(muted) return; ensureAudio(); if(!ctx) return; var now=ctx.currentTime;
+  if(type==='click'){ var o=ctx.createOscillator(); o.type='square'; o.connect(gain); o.frequency.setValueAtTime(700,now); o.frequency.linearRampToValueAtTime(120, now+0.06); o.start(); o.stop(now+0.12); }
+  else if(type==='starlight'){ var s=ctx.createOscillator(); s.type='sine'; s.connect(gain); s.frequency.setValueAtTime(880,now); s.frequency.exponentialRampToValueAtTime(1560, now+0.18); s.start(); s.stop(now+0.22); }
+  else { for(var i=0;i<11;i++){ var t=now+i*0.018; var n=ctx.createBufferSource(); var buffer=ctx.createBuffer(1, 220, ctx.sampleRate); var data=buffer.getChannelData(0); for(var j=0;j<data.length;j++){ data[j]=(Math.random()*2-1)*Math.exp(-j/60); } n.buffer=buffer; var g=ctx.createGain(); g.gain.setValueAtTime(0.5, t); g.gain.exponentialRampToValueAtTime(0.001, t+0.09); n.connect(g); g.connect(gain); n.start(t); } }
+}
+function vibe(){ try{ if(navigator.vibrate) navigator.vibrate(20); }catch(e){} }
+
+/* ---------- Kakao helper ---------- */
+function openKakaoWithMsg(url, text){
+  if(!url){ alert('오픈카톡 링크가 설정되지 않았습니다.'); return; }
+  try{ navigator.clipboard.writeText(text||''); }catch(e){}
+  window.open(url, '_blank', 'noopener');
+  setTimeout(function(){ alert('카톡창이 열리면 붙여넣기(Ctrl+V) 하세요. 메시지는 클립보드에 복사되었습니다.'); }, 300);
+}
+
+/* ---------- roles/members/VIP ---------- */
+function setRole(r){ localStorage.setItem('role', r); $('#roleBadge').textContent=r||'viewer'; var isEdit=(r==='admin'||r==='manager'); $$('.adminOnly').forEach(el=>el.style.display=isEdit?'':'none'); $('#logoutBtn').style.display=isEdit?'':'none'; renderVipGate(); }
+function isAdmin(){ var r=localStorage.getItem('role'); return r==='admin'||r==='manager'; }
+function getMembers(){ return L.get('members',[])||[]; }
+function saveMembers(list){ L.set('members', list); }
+function getMemberById(id){ var list=getMembers(); return list.find(m=>m.id===id)||null; }
+function getMemberId(){ return localStorage.getItem('memberId')||null; }
+function setMemberId(id){ if(id){ localStorage.setItem('memberId', id); } else { localStorage.removeItem('memberId'); } $('#memberLogoutBtn').style.display = id? '' : 'none'; renderVipGate(); }
+function isVIP(){ if(isAdmin()) return true; var id=getMemberId(); if(!id) return false; var m=getMemberById(id); return !!(m && m.vip); }
+
+/* ---------- asset keys ---------- */
+function toCanonicalKey(name){
+  name=name.toLowerCase().trim(); name=name.replace(/\.(jpg|jpeg|png|webp|gif)$/,'').trim();
+  if(/^major_\d{1,2}$/.test(name)) return name;
+  if(/^(wands|cups|swords|pentacles)_(ace|[2-9]|10|page|knight|queen|king)$/.test(name)) return name;
+  var m=name.match(/^major(\d{1,2})$/); if(m) return 'major_'+parseInt(m[1],10);
+  var s=name.match(/^(wands|cups|swords|pentacles)(\d{1,2})$/);
+  if(s){ var suit=s[1], n=parseInt(s[2],10); var map={1:'ace',2:'2',3:'3',4:'4',5:'5',6:'6',7:'7',8:'8',9:'9',10:'10',11:'page',12:'knight',13:'queen',14:'king'}; if(n>=1&&n<=14) return suit+'_'+map[n]; }
+  return null;
+}
+function mergedAssets(){ return Object.assign({}, assetsCache, assetBuffer); }
+function buildDeck(){ var keys=Object.keys(mergedAssets()); if(!keys.length){ var p=[]; for(var i=0;i<22;i++) p.push('major_'+i); return p; } return keys; }
+function shuffle(arr){ for(var i=arr.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=arr[i]; arr[i]=arr[j]; arr[j]=t; } return arr; }
+function applyBackToAll(){ var back=L.get('backImage', null); $$('.tarot .back').forEach(b=>{ b.style.backgroundImage= back?('url('+back+')'):'none'; }); }
+
+/* ---------- render cards ---------- */
+function renderCards(container, count, done){
+  container.innerHTML=''; var deck=shuffle(buildDeck()); var selected=[]; var merged=mergedAssets(); var back=L.get('backImage', null);
+  deck.forEach(function(key){
+    var w=document.createElement('div'); w.className='cardwrap';
+    var c=document.createElement('div'); c.className='tarot'; c.setAttribute('data-key', key);
+    var backEl=document.createElement('div'); backEl.className='back'; if(back) backEl.style.backgroundImage='url('+back+')';
+    var face=document.createElement('div'); face.className='face';
+    var img=document.createElement('img'); img.alt=(assetMeta[key]||key); if(merged[key]) img.src=merged[key]; else { img.style.objectFit='contain'; img.style.padding='8px'; }
+    face.appendChild(img); c.appendChild(backEl); c.appendChild(face);
+    function onPick(){ if(selected.indexOf(key)>=0) return; c.classList.add('flipped'); play($('#soundType')?$('#soundType').value:'cardfan'); vibe(); selected.push(key); if(selected.length>=count){ if(done) done(selected, merged); } }
+    c.addEventListener('pointerup', onPick, {passive:true});
+    w.appendChild(c); container.appendChild(w);
+  });
+}
+function showSelected(container, selected, merged, caps){
+  container.classList.add('selected'); container.innerHTML=''; var back=L.get('backImage', null);
+  selected.forEach(function(key, idx){
+    var w=document.createElement('div'); w.className='cardwrap';
+    var c=document.createElement('div'); c.className='tarot flipped'; c.setAttribute('data-key',key);
+    var backEl=document.createElement('div'); backEl.className='back'; if(back) backEl.style.backgroundImage='url('+back+')';
+    var face=document.createElement('div'); face.className='face';
+    var img=document.createElement('img'); img.src=(merged[key]||''); img.alt=(assetMeta[key]||key);
+    face.appendChild(img); c.appendChild(backEl); c.appendChild(face); w.appendChild(c);
+    if(caps && caps[idx]){ var cap=document.createElement('div'); cap.className='cap'; cap.textContent=caps[idx]; w.appendChild(cap); }
+    container.appendChild(w);
+  });
+}
+
+/* ---------- usage limits ---------- */
+function getTodayUse(){ var rec=L.get('todayUse', null); var t=todayStr(); if(!rec || rec.date!==t){ rec={date:t, guest:0, members:{}}; L.set('todayUse', rec); } return rec; }
+function canUseToday(){ if(isAdmin()) return {ok:true, left:99, limit:'관리자 무제한'}; var rec=getTodayUse(); var id=getMemberId(); if(id){ var cnt=(rec.members[id]||0); var left=3-cnt; return {ok:left>0, left:left, limit:'회원 3회'}; } else { var left=1-rec.guest; return {ok:left>0, left:left, limit:'비회원 1회'}; } }
+function incTodayUse(){ var rec=getTodayUse(); var id=getMemberId(); if(id){ rec.members[id]=(rec.members[id]||0)+1; } else { rec.guest=(rec.guest||0)+1; } L.set('todayUse', rec); }
+
+function renderVipGate(){ $('#vipGate').style.display = isVIP()? 'none':'block'; }
+function vipRemainingOK(){ if(isAdmin()) return true; var id=getMemberId(); if(!id) return false; var map=L.get('vipUsage',{})||{}; var m=monthStr(); var cnt=(map[id]&&map[id][m])?map[id][m]:0; return cnt<3; }
+function incVip(){ if(isAdmin()) return; var id=getMemberId(); if(!id) return; var map=L.get('vipUsage',{})||{}; var m=monthStr(); if(!map[id]) map[id]={}; map[id][m]=(map[id][m]||0)+1; L.set('vipUsage',map); }
+
+/* ---------- ChatGPT integration ---------- */
+function randStyle(){
+  var styles=['분석적','따뜻한','직관적','실용적','격려형','차분한','간결한','섬세한','명료한','밸런스형'];
+  return styles[Math.floor(Math.random()*styles.length)];
+}
+async function callChatGPT(kind, question, cards, retryTag){
+  var payload={ kind:kind, question:question||'', cards:cards||[], style:randStyle(), targetSentences:(kind==='vip'?6:3) };
+  if(retryTag) payload.retryTag=retryTag;
+  var r=await fetch('/.netlify/functions/tarot',{ method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
+  if(!r.ok) throw new Error('API '+r.status);
+  var j=await r.json();
+  if(Array.isArray(j.lines)) return j.lines;
+  if(typeof j.text==='string') return j.text.split(/\n+/).filter(Boolean);
+  return ['(결과 파싱 실패)'];
+}
+function getLast(key){ try{ return localStorage.getItem(key)||''; }catch(e){ return ''; } }
+function setLast(key, value){ try{ localStorage.setItem(key, value); }catch(e){} }
+
+/* ---------- reservations ---------- */
+function renderMastersForReserve(){ var list=L.get('masters',[])||[]; var s=$('#resMaster'); s.innerHTML=''; list.forEach((m,i)=>{ var o=document.createElement('option'); o.value=i; o.textContent=(m.name||('마스터 '+(i+1)))+(m.openKakao?' · 오픈톡':''); s.appendChild(o); }); }
+$('#resSubmit').addEventListener('click', function(){
+  var item={ d:$('#resDate').value, t:$('#resTime').value, mode:$('#resMode').value, master:$('#resMaster').selectedIndex, at:Date.now() };
+  var arr=L.get('reservations',[])||[]; arr.unshift(item); L.set('reservations',arr); renderReservations();
+  var masters=L.get('masters',[])||[]; var m=masters[item.master]||{};
+  var msg='[예약요청]\\n날짜: '+(item.d||'-')+' '+(item.t||'')+'\\n방식: '+item.mode+'\\n마스터: '+(m.name||'-')+'\\n출처: 루모라 타로';
+  var url=m.openKakao || (L.get('siteInfo',{}).kakaoConsult||'');
+  if(url) openKakaoWithMsg(url, msg);
+  alert('예약이 접수되었습니다.'+(url?'\\n오픈카톡이 열립니다.':'\\n(오픈카톡 링크가 설정되어 있지 않습니다)'));
+});
+$('#resClear').addEventListener('click', function(){ if(confirm('모든 예약을 삭제할까요?')){ L.set('reservations',[]); renderReservations(); } });
+function renderReservations(){ var box=$('#resList'); box.innerHTML=''; var arr=L.get('reservations',[])||[]; var masters=L.get('masters',[])||[]; arr.forEach(r=>{ var m=masters[r.master]||{}; var d=document.createElement('div'); d.className='item'; d.innerHTML='<div class="pill">'+r.mode+'</div><div style="font-weight:700;margin-top:6px">'+(r.d||'-')+' '+(r.t||'')+'</div><div class="hint">'+(m.name||'-')+'</div>'; box.appendChild(d); }); }
+renderReservations();
+
+/* ---------- events ---------- */
+function btn(text, cls, fn){ var b=document.createElement('button'); b.className='btn '+(cls||''); b.textContent=text; b.onclick=fn; return b; }
+function renderEvents(){ var list=L.get('events',[])||[]; var box=$('#eventsList'); box.innerHTML=''; list.forEach((e,i)=>{ var it=document.createElement('div'); it.className='item'; it.innerHTML=(e.img?('<img src="'+e.img+'">'):'')+'<div style="font-weight:700">'+(e.title||'')+'</div><div class="hint">'+(e.body||'')+'</div>'; if(isAdmin()){ var row=document.createElement('div'); row.className='row'; row.style.marginTop='6px'; row.appendChild(btn('삭제','bad',()=>{ list.splice(i,1); L.set('events',list); renderEvents(); })); it.appendChild(row);} box.appendChild(it); }); }
+$('#addEventBtn').addEventListener('click', async function(){ var t=$('#eventTitle').value.trim(), b=$('#eventBody').value.trim(); var f=$('#eventImage').files[0]; if(!f){ pushEvent(t,b,null); }else{ try{ var d=await dataURLFromFile(f, 1200, .8); pushEvent(t,b,d); }catch(e){ alert('이미지 처리 실패: '+e); } } });
+function pushEvent(t,b,img){ var arr=L.get('events',[])||[]; arr.unshift({title:t, body:b, img:img, at:Date.now()}); L.set('events',arr); ['eventTitle','eventBody','eventImage'].forEach(id=>{ var el=$('#'+id); if(el) el.value=''; }); renderEvents(); }
+$('#clearEventsBtn').addEventListener('click', function(){ if(confirm('모든 이벤트 삭제?')){ L.set('events',[]); renderEvents(); } });
+renderEvents();
+
+/* ---------- masters ---------- */
+function renderMasters(){ var list=L.get('masters',[])||[]; var box=$('#mastersList'); box.innerHTML=''; list.forEach((m,i)=>{ var it=document.createElement('div'); it.className='item'; it.innerHTML=(m.photo?('<img src="'+m.photo+'">'):'')+'<div style="font-weight:700">'+(m.name||'')+'</div><div class="hint">'+[m.sns,m.kakao,m.blog].filter(Boolean).join(' · ')+'</div><div class="hint">'+[m.email,m.phone].filter(Boolean).join(' · ')+'</div>'; if(isAdmin()){ var row=document.createElement('div'); row.className='row'; row.style.marginTop='6px'; row.appendChild(btn('삭제','bad',()=>{ if(confirm('삭제할까요?')){ list.splice(i,1); L.set('masters',list); renderMasters(); renderMastersForReserve(); } })); it.appendChild(row);} box.appendChild(it); }); renderMastersForReserve(); }
+$('#addMasterBtn').addEventListener('click', async function(){ var f=$('#masterPhoto').files[0]; var m={ name:$('#masterName').value.trim(), sns:$('#masterSNS').value.trim(), kakao:$('#masterKakao').value.trim(), openKakao:$('#masterOpenKakao').value.trim(), blog:$('#masterBlog').value.trim(), email:$('#masterEmail').value.trim(), phone:$('#masterPhone').value.trim(), photo:null }; if(!f){ pushMaster(m); } else { try{ m.photo=await dataURLFromFile(f, 800, .85); pushMaster(m); }catch(e){ alert('이미지 처리 실패: '+e); } } });
+function pushMaster(m){ var arr=L.get('masters',[])||[]; arr.unshift(m); L.set('masters',arr); ['masterPhoto','masterName','masterSNS','masterKakao','masterOpenKakao','masterBlog','masterEmail','masterPhone'].forEach(id=>{ var el=$('#'+id); if(el) el.value=''; }); renderMasters(); }
+$('#clearMastersBtn').addEventListener('click', function(){ if(confirm('모든 마스터 삭제?')){ L.set('masters',[]); renderMasters(); renderMastersForReserve(); } });
+renderMasters();
+
+/* ---------- education ---------- */
+function getEdu(){ return L.get('eduCourses',[])||[]; }
+function setEdu(list){ L.set('eduCourses', list); }
+function renderEdu(){ var list=getEdu(); var box=$('#eduList'); box.innerHTML=''; list.forEach((e,i)=>{ var it=document.createElement('div'); it.className='item'; it.innerHTML='<div class="pill">'+(e.weeks||'기간 미정')+'</div><div style="font-weight:700">'+(e.title||'')+'</div><div class="hint">'+(e.desc||'')+'</div>'; var row=document.createElement('div'); row.className='row'; row.style.marginTop='6px'; var btn1=btn('상담 신청','ok',()=>{ var info=L.get('siteInfo',{}); var url=info.kakaoConsult||''; var msg='[교육 상담] 과정: '+(e.title||'')+' · 신청자 이름/연락처를 남겨주세요.'; if(url) openKakaoWithMsg(url,msg); else alert('설정의 "교육/자격증 상담 오픈카톡 링크"를 먼저 저장하세요.'); }); row.appendChild(btn1); if(isAdmin()){ row.appendChild(btn('삭제','bad',()=>{ list.splice(i,1); setEdu(list); renderEdu(); })); } it.appendChild(row); box.appendChild(it); }); }
+$('#addEduBtn').addEventListener('click', function(){ var t=$('#eduTitle').value.trim(), w=$('#eduWeeks').value.trim(), d=$('#eduDesc').value.trim(); if(!t){ alert('과정명을 입력하세요.'); return; } var list=getEdu(); list.unshift({title:t,weeks:w,desc:d}); setEdu(list); ['eduTitle','eduWeeks','eduDesc'].forEach(id=>{ var el=$('#'+id); if(el) el.value=''; }); renderEdu(); });
+$('#clearEduBtn').addEventListener('click', function(){ if(confirm('모든 교육과정을 삭제할까요?')){ setEdu([]); renderEdu(); } });
+renderEdu();
+
+/* ---------- certificate ---------- */
+function generateCertId(){ var d=new Date(); var y=d.getFullYear(), m=('0'+(d.getMonth()+1)).slice(-2), day=('0'+d.getDate()).slice(-2); var rnd=Math.random().toString(36).slice(2,6).toUpperCase(); return 'CRT-'+y+m+day+'-'+rnd; }
+function getSecret(){ var s=L.get('certSecret', null); if(!s){ s='S-'+Math.random().toString(36).slice(2,10); L.set('certSecret', s); } return s; }
+function signCert(c){ var raw=[c.id,c.name,c.email,c.level,c.hours,c.date,c.issuedAt].join('|')+'|'+getSecret(); var sum=0; for(var i=0;i<raw.length;i++){ sum=(sum*31 + raw.charCodeAt(i))>>>0; } return sum.toString(16); }
+$('#genSecretBtn').addEventListener('click', function(){ var s='S-'+Math.random().toString(36).slice(2,10); L.set('certSecret', s); alert('새 서명 키 생성 완료'); });
+$('#applyCertBtn').addEventListener('click', function(){
+  var app={ name:$('#courseName').value.trim(), email:$('#courseEmail').value.trim(), level:$('#courseLevel').value, hours:$('#courseHours').value.trim(), date:$('#courseDate').value, at:Date.now(), status:'pending' };
+  var arr=L.get('certApps',[])||[]; arr.unshift(app); L.set('certApps',arr);
+  ['courseName','courseEmail','courseHours','courseDate'].forEach(id=>{ var el=$('#'+id); if(el) el.value=''; });
+  var info=L.get('siteInfo',{}); var url=info.kakaoConsult||''; if(url){ openKakaoWithMsg(url, '[자격증 발급 문의] 이름: '+(app.name||'')+' · 레벨: '+app.level+' · 수료일: '+app.date); }
+  alert('발급 요청이 등록되었습니다.'+(url?'\\n오픈카톡이 열립니다.':''));
+  renderApps();
+});
+$('#applyCertConsultBtn').addEventListener('click', function(){ var info=L.get('siteInfo',{}); var url=info.kakaoConsult||''; if(url) openKakaoWithMsg(url, '[자격증 상담] 이름/연락처를 남겨주세요.'); else alert('설정의 "교육/자격증 상담 오픈카톡 링크"를 저장하세요.'); });
+function renderApps(){ var list=L.get('certApps',[])||[]; var box=$('#appsList'); if(!box) return; box.innerHTML=''; list.forEach((a,i)=>{ var it=document.createElement('div'); it.className='item'; it.innerHTML='<div class="pill">'+(a.level||'')+'</div><div style="font-weight:700">'+(a.name||'')+'</div><div class="hint">'+(a.email||'')+' · '+(a.hours||'')+'h · '+(a.date||'')+'</div>'; if(isAdmin()){ var row=document.createElement('div'); row.className='row'; row.style.marginTop='6px'; row.appendChild(btn('발급','ok',()=>issueCert(i))); row.appendChild(btn('삭제','bad',()=>{ list.splice(i,1); L.set('certApps',list); renderApps(); })); it.appendChild(row);} box.appendChild(it); }); }
+function renderIssued(){ var list=L.get('certs',[])||[]; var box=$('#issuedList'); if(!box) return; box.innerHTML=''; list.forEach((c,i)=>{ var it=document.createElement('div'); it.className='item'; it.innerHTML='<div class="pill">'+c.level+'</div><div style="font-weight:700">'+c.name+'</div><div class="hint">'+c.email+' · ID '+c.id+'</div>'; if(isAdmin()){ var row=document.createElement('div'); row.className='row'; row.style.marginTop='6px'; row.appendChild(btn('PNG 다운로드','',()=>downloadCertPNG(c))); row.appendChild(btn('공유 링크 복사','',()=>copyVerifyLink(c))); it.appendChild(row);} box.appendChild(it); }); }
+function issueCert(idx){
+  var apps=L.get('certApps',[])||[]; var a=apps[idx]; if(!a) return;
+  var c={ id:generateCertId(), name:a.name, email:a.email, level:a.level, hours:a.hours, date:a.date, issuedAt:new Date().toISOString().slice(0,10), issuer:($('#issuerName').value||'루모라'), sig:'' };
+  c.sig=signCert(c);
+  var certs=L.get('certs',[])||[]; certs.unshift(c); L.set('certs',certs);
+  apps.splice(idx,1); L.set('certApps',apps);
+  renderApps(); renderIssued();
+  alert('자격증 발급 완료: '+c.id);
+}
+function drawCertToCanvas(c){ var W=900,H=600; var cv=document.createElement('canvas'); cv.width=W; cv.height=H; var g=cv.getContext('2d'); g.fillStyle='#0b1020'; g.fillRect(0,0,W,H); g.strokeStyle='#ffd14a'; g.lineWidth=6; g.strokeRect(16,16,W-32,H-32); g.font='28px system-ui'; g.fillStyle='#ffd14a'; g.fillText('CERTIFICATE', 30, 60); g.font='20px system-ui'; g.fillStyle='#e8ecff'; g.fillText('ID: '+c.id, 30, 100); g.fillText('발급일: '+c.issuedAt, 30, 130); g.font='40px system-ui'; g.fillText(c.name, 30, 210); g.font='22px system-ui'; g.fillText('과정: 타로 수강 · 레벨 '+c.level+' · '+(c.hours||'?')+'시간', 30, 250); g.fillText('이메일: '+c.email,30, 280); g.fillText('수료일: '+c.date, 30, 310); g.fillText('발급자: '+(c.issuer||'-'), 30, 360); g.font='16px system-ui'; g.fillStyle='#a9b8dc'; g.fillText('검증 코드: '+c.sig, 30, 400); return cv; }
+function downloadCertPNG(c){ var cv=drawCertToCanvas(c); var a=document.createElement('a'); a.href=cv.toDataURL('image/png'); a.download=c.id+'.png'; document.body.appendChild(a); a.click(); setTimeout(function(){a.remove();},0); }
+function copyVerifyLink(c){ var payload=b64(c); var url=location.origin+location.pathname+'#verify='+payload; navigator.clipboard.writeText(url).then(()=>alert('복사됨: '+url)); }
+$('#verifyBtn').addEventListener('click', function(){ var s=$('#verifyInput').value.trim(); var m=s.match(/#verify=([^&]+)/); if(m) s=m[1]; var obj=fromB64(s); showVerify(obj); });
+function showVerify(obj){ var box=$('#verifyView'); if(!obj){ box.textContent='유효하지 않은 인증 정보입니다.'; return; } var ok=(signCert(obj)===obj.sig); box.innerHTML='<div style="font-weight:700;margin-bottom:6px">자격증 검증 '+(ok?'성공 ✅':'실패 ❌')+'</div>'+'<div>이름: '+obj.name+'</div><div>레벨: '+obj.level+'</div><div>이메일: '+obj.email+'</div><div>수료일: '+obj.date+'</div><div>ID: '+obj.id+'</div><div>검증코드: '+obj.sig+'</div>'; if(ok){ var cv=drawCertToCanvas(obj); box.appendChild(cv); }}
+
+/* ---------- settings ---------- */
+function applySiteDecor(){ var bg=L.get('siteBg',null); if(bg){ document.body.style.backgroundImage='url('+bg+')'; document.body.style.backgroundSize='cover'; } else { document.body.style.backgroundImage='none'; } }
+$('#saveSiteBtn').addEventListener('click', async function(){ var f=$('#bgFile').files[0]; if(f){ try{ var d=await dataURLFromFile(f, 1400, .85); L.set('siteBg',d); applySiteDecor(); alert('배경 저장 완료'); }catch(e){ alert('배경 이미지 저장 실패: '+e); } } });
+$('#clearSiteBtn').addEventListener('click', function(){ L.del('siteBg'); applySiteDecor(); alert('배경 초기화 완료'); });
+$('#saveInfoBtn').addEventListener('click', function(){ var info={addr:$('#officeAddr').value.trim(), email:$('#officeEmail').value.trim(), phone:$('#officePhone').value.trim(), kakaoConsult:$('#siteKakaoConsult').value.trim()}; L.set('siteInfo',info); alert('연락처/상담 링크 저장 완료'); });
+
+/* ---------- image assets ---------- */
+async function handleAssetFiles(list){ for(var i=0;i<list.length;i++){ var f=list[i]; var key=toCanonicalKey(f.name); if(!key){ console.warn('규칙 미일치:', f.name); continue; } try{ var d=await dataURLFromFile(f, 900, .85); assetBuffer[key]=d; assetMeta[key]=f.name; L.set('assetMeta', assetMeta); renderAssetsGallery(); }catch(e){ alert('이미지 처리 실패: '+e); } } }
+function renderAssetsGallery(){ var box=$('#assetsGallery'); if(!box) return; box.innerHTML=''; var all=mergedAssets(); Object.keys(all).sort().forEach(function(k){ var d=document.createElement('div'); d.className='item'; d.innerHTML='<div class="pill">'+(assetMeta[k]||k)+'</div>'+(all[k]?('<img src="'+all[k]+'">'):''); box.appendChild(d); }); applyBackToAll(); }
+$('#assetFiles').addEventListener('change', function(e){ handleAssetFiles(e.target.files); });
+$('#saveAssetsBtn').addEventListener('click', async function(){ try{ var merged=mergedAssets(); await A.setBulk(merged); assetsCache=Object.assign({}, merged); assetBuffer={}; renderAssetsGallery(); alert('자산 저장 완료 (IndexedDB)'); }catch(err){ alert('자산 저장 실패: '+err); }});
+$('#clearAssetsBtn').addEventListener('click', async function(){ if(confirm('모든 자산(메타/뒷면 포함)을 삭제할까요?')){ try{ await A.clear(); assetsCache={}; assetBuffer={}; assetMeta={}; L.set('assetMeta',{}); L.del('backImage'); renderAssetsGallery(); alert('자산 전체 삭제 완료'); }catch(err){ alert('삭제 실패: '+err); } } });
+$('#backFile').addEventListener('change', async function(e){ var f=e.target.files[0]; if(!f) return; try{ var d=await dataURLFromFile(f, 1000, .85); L.set('backImage',d); applyBackToAll(); alert('뒷면 이미지 저장 완료'); }catch(err){ alert('뒷면 이미지 처리 실패: '+err); } });
+
+/* ---------- save all / backup ---------- */
+$('#saveAllBtn').addEventListener('click', async function(){
+  try{
+    if(Object.keys(assetBuffer).length){ var merged=mergedAssets(); await A.setBulk(merged); assetsCache=Object.assign({}, merged); assetBuffer={}; }
+    var bgEl=$('#bgFile'); if(bgEl && bgEl.files && bgEl.files[0]){ var d=await dataURLFromFile(bgEl.files[0], 1400, .85); L.set('siteBg',d); applySiteDecor(); }
+    var info={addr:$('#officeAddr').value.trim(), email:$('#officeEmail').value.trim(), phone:$('#officePhone').value.trim(), kakaoConsult:$('#siteKakaoConsult').value.trim()}; L.set('siteInfo',info);
+    alert('전체 저장 완료');
+  }catch(e){ alert('저장 오류: '+e); }
+});
+$('#backupBtn').addEventListener('click', async function(){
+  try{
+    var payload={ siteInfo:L.get('siteInfo',{}), siteBg:L.get('siteBg',null), assets:mergedAssets(), assetMeta:L.get('assetMeta',{}), backImage:L.get('backImage',null), events:L.get('events',[]), masters:L.get('masters',[]), reservations:L.get('reservations',[]), members:L.get('members',[]), vipUsage:L.get('vipUsage',{}), eduCourses:L.get('eduCourses',[]), certApps:L.get('certApps',[]), certs:L.get('certs',[]) };
+    var blob=new Blob([JSON.stringify(payload)],{type:'application/json'}); var url=URL.createObjectURL(blob);
+    var a=document.createElement('a'); a.href=url; a.download='rumora_mobile_backup.json'; document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(url); a.remove(); },0);
+  }catch(err){ alert('백업 실패: '+err); }
+});
+$('#restoreBtn').addEventListener('click', function(){ $('#restoreFile').click(); });
+$('#restoreFile').addEventListener('change', async function(e){ var f=e.target.files[0]; if(!f) return; var fr=new FileReader(); fr.onload=async function(){ try{ var p=JSON.parse(fr.result); if(p.assets){ await A.setBulk(p.assets); assetsCache=p.assets; } if(p.assetMeta){ L.set('assetMeta', p.assetMeta); assetMeta=p.assetMeta; } if('backImage' in p){ L.set('backImage', p.backImage); } ['siteInfo','siteBg','events','masters','reservations','members','vipUsage','eduCourses','certApps','certs'].forEach(function(k){ if(k in p) L.set(k, p[k]); }); applyBackToAll(); applySiteDecor(); renderReservations(); renderEvents(); renderMasters(); renderAssetsGallery(); renderEdu(); renderApps(); renderIssued(); alert('복원 완료'); }catch(err){ alert('복원 실패: '+err); } }; fr.readAsText(f); });
+
+/* ---------- tabs & intro ---------- */
+$$('.tab').forEach(t=>t.addEventListener('click', function(){ switchPage(this.getAttribute('data-go')); }));
+$$('.tbtn').forEach(t=>t.addEventListener('click', function(){ switchPage(this.getAttribute('data-go')); }));
+function hideIntro(){ $('#intro').style.display='none'; }
+$('#startBtn').addEventListener('click', function(){ hideIntro(); });
+$('#startSilentBtn').addEventListener('click', function(){ hideIntro(); });
+$('#saveAutostartBtn').addEventListener('click', function(){ localStorage.setItem('rumora_autostart','1'); hideIntro(); });
+
+/* ---------- file→DataURL ---------- */
+function dataURLFromFile(file, max=1600, quality=0.85){
+  return new Promise(function(res,rej){
+    var img=new Image(); var fr=new FileReader();
+    fr.onload=function(){ img.onload=function(){
+      try{
+        var w=img.naturalWidth, h=img.naturalHeight;
+        var scale=Math.min(1, max/Math.max(w,h)); var cw=Math.max(1,Math.round(w*scale)), ch=Math.max(1,Math.round(h*scale));
+        var c=document.createElement('canvas'); c.width=cw; c.height=ch; var ctx=c.getContext('2d'); ctx.drawImage(img,0,0,cw,ch);
+        var out=c.toDataURL('image/jpeg', quality); res(out);
+      }catch(err){ rej(err); }
+    }; img.onerror=rej; img.src=fr.result; };
+    fr.onerror=rej; fr.readAsDataURL(file);
+  });
+}
+
+/* ---------- DOM ready ---------- */
+document.addEventListener('DOMContentLoaded', async function(){
+  try{ assetsCache = await A.getAll(); }catch(e){ warnStorage('IndexedDB 접근 실패: 사파리 프라이빗 모드 등에서는 이미지 저장이 제한될 수 있어요.'); assetsCache={}; }
+  setRole(localStorage.getItem('role')||'viewer');
+  var info=L.get('siteInfo',{}); if(info){ $('#officeAddr').value=info.addr||''; $('#officeEmail').value=info.email||''; $('#officePhone').value=info.phone||''; $('#siteKakaoConsult').value=info.kakaoConsult||''; }
+  applySiteDecor(); renderReservations(); renderEvents(); renderMasters(); renderAssetsGallery(); renderEdu(); renderApps(); renderIssued(); renderVipGate();
+  var _t0=document.querySelector('.tbtn[data-go="pgReserve"]'); if(_t0) _t0.classList.add('active');
+
+  /* 오늘: ChatGPT v2 */
+  var tbtn=$('#todayShuffle'); if(tbtn){ tbtn.addEventListener('click', function(){
+    var gate=canUseToday(); if(!gate.ok){ alert('오늘의 타로 제한: '+gate.limit+' · 남은 횟수 0회'); return; }
+    renderCards($('#todayFan'), 1, async function(sel, merged){
+      showSelected($('#todayFan'), sel, merged, ['오늘의 카드']);
+      var q=$('#todayQ').value.trim();
+      try{
+        var lines=await callChatGPT('today', q, sel);
+        var out=lines.join('\n');
+        if(out===getLast('last_out_today')){
+          lines=await callChatGPT('today', q+' (표현 바꿔서)', sel, 'retry1');
+          out=lines.join('\n');
+        }
+        setLast('last_out_today', out);
+        $('#todayText').innerHTML = lines.join('<br>');
+      }catch(e){
+        $('#todayText').textContent='생성 오류: '+e;
+      }
+      incTodayUse();
+    });
+  }); }
+
+  /* VIP: ChatGPT v2 */
+  $('#vipShuffle').addEventListener('click', function(){
+    if(!isVIP()){ alert('VIP는 관리자 지정 멤버만 이용할 수 있어요.'); return; }
+    if(!vipRemainingOK()){ alert('이번 달 VIP 3회 모두 사용되었습니다.'); return; }
+    renderCards($('#vipFan'), 3, async function(sel, merged){
+      var caps=['현재','조언','결론']; showSelected($('#vipFan'), sel, merged, caps);
+      var q=$('#vipQ').value.trim();
+      try{
+        var lines=await callChatGPT('vip', q, sel);
+        var out=lines.join('\n');
+        if(out===getLast('last_out_vip')){
+          lines=await callChatGPT('vip', q+' (표현 바꿔서 더 구체적으로)', sel, 'retry1');
+          out=lines.join('\n');
+        }
+        setLast('last_out_vip', out);
+        $('#vipText').innerHTML = lines.join('<br>');
+      }catch(e){
+        $('#vipText').textContent='생성 오류: '+e;
+      }
+      incVip();
+    });
+  });
+
+  /* member auth for VIP box */
+  $('#memberLoginBtn').addEventListener('click', function(){ var id=$('#memberIdInput').value.trim(); if(!id) return alert('멤버ID 입력'); setMemberId(id); alert('로그인 완료'); });
+  $('#memberLogoutBtn').addEventListener('click', function(){ setMemberId(null); alert('로그아웃 완료'); });
+
+  /* admin auth */
+  $('#loginBtn').addEventListener('click', function(){ var t=$('#tokenInput').value.trim(); if(t==='admin123'||t==='manager123'){ setRole(t==='admin123'?'admin':'manager'); alert('권한 적용'); } else { alert('토큰이 올바르지 않습니다.'); } });
+  $('#logoutBtn').addEventListener('click', function(){ setRole('viewer'); alert('권한 해제'); });
+});
+</script>
+</body>
+</html>
+[build]
+  publish = "."
+  functions = "netlify/functions"
+
+[[redirects]]
+from = "/*"
+to = "/index.html"
+status = 200
+
+# 루모라 타로 · 통합 최종본 (ChatGPT v2)
+## 배포 방법
+- Netlify Functions 사용 → **Git 연결** 또는 **Netlify CLI**로 배포(드래그&드롭 X)
+- 환경변수
+  - OPENAI_API_KEY (필수)
+  - OPENAI_MODEL (선택, 기본 gpt-5 → 필요 시 gpt-4o-mini 등으로)
+  - OPENAI_TEMPERATURE (선택, 기본 0.9)
+  - OPENAI_TOP_P (선택, 기본 0.95)
+
+## 기능
+- 예약/이벤트/마스터/교육(상담만가)/자격증(발급·검증)/오픈카톡 자동연결
+- 이미지 자산: 카드 앞면/뒷면, IndexedDB 저장(로컬스토리지 용량 초과 방지)
+- 오늘의 타로/ VIP 리딩: 질문 맞춤 자연문장, 반복 억제(클라이언트 재시도 + 서버 다양성), 사용 제한 유지
+
+## 팁
+- 설정 → "교육/자격증 상담 오픈카톡 링크" 저장 후 동작 점검
+- 관리자 토큰: admin123 / manager123
+- VIP: 멤버 가입 후 관리자 지정
